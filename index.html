@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>高数弑君 · Advanced Math Slay</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:'Microsoft YaHei','PingFang SC','Noto Sans SC',sans-serif;
+  background:linear-gradient(135deg,#0f0c29,#1a1a2e,#16213e);color:#d0d0d0;
+  min-height:100vh;display:flex;justify-content:center;align-items:center;
+}
+#app{
+  width:100%;max-width:1120px;min-height:720px;
+  background:rgba(18,18,38,0.96);border:2px solid #2a2a4a;
+  border-radius:16px;position:relative;overflow:hidden;
+  box-shadow:0 0 80px rgba(80,80,200,0.12);
+}
+.screen{display:none;padding:16px 20px;height:100%}
+.screen.active{display:flex;flex-direction:column}
+
+/* ── Start ── */
+#start-screen{justify-content:center;align-items:center;text-align:center}
+#start-screen h1{
+  font-size:2.8em;margin-bottom:6px;
+  background:linear-gradient(135deg,#a78bfa,#60a5fa);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+#start-screen h2{font-size:1.1em;color:#888;margin-bottom:30px}
+
+.btn{
+  padding:10px 28px;border:none;border-radius:8px;font-size:1em;
+  cursor:pointer;font-family:inherit;transition:all .2s;color:#fff;
+}
+.btn-primary{background:linear-gradient(135deg,#7c3aed,#6366f1)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 4px 20px rgba(124,58,237,0.4)}
+.btn-sm{padding:6px 14px;font-size:.82em}
+.btn-xs{padding:3px 10px;font-size:.72em}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none!important;box-shadow:none!important}
+
+/* ── Top Bar ── */
+#top-bar{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:6px 16px;background:rgba(0,0,0,0.4);border-bottom:1px solid #2a2a4a;
+  font-size:.88em;flex-shrink:0;
+}
+#top-bar .stat{margin:0 10px}
+#top-bar .stat span{color:#a78bfa;font-weight:700}
+#top-bar .floor{color:#fbbf24;font-weight:700}
+
+/* ── Map ── */
+#map-screen{align-items:center}
+#map-container{
+  position:relative;width:100%;height:480px;
+  display:flex;flex-direction:column;justify-content:space-around;gap:16px;
+}
+.floor-row{display:flex;justify-content:center;gap:50px;position:relative}
+.map-node{
+  width:48px;height:48px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;font-size:1.3em;border:2px solid #555;
+  transition:all .3s;background:#222;z-index:2;position:relative;
+}
+.map-node:hover{transform:scale(1.18);box-shadow:0 0 20px rgba(167,139,250,0.5)}
+.map-node.done{background:#1a3a1a;border-color:#4ade80;opacity:.65}
+.map-node.cur{background:#7c3aed;border-color:#a78bfa;animation:pulse 1.5s infinite}
+.map-node.lock{opacity:.25;pointer-events:none}
+.map-node.enemy{border-color:#ef4444}
+.map-node.elite{border-color:#f59e0b;width:54px;height:54px}
+.map-node.rest{border-color:#06b6d4}
+.map-node.event{border-color:#a78bfa}
+.map-node.boss{border-color:#dc2626;width:58px;height:58px;font-size:1.7em}
+@keyframes pulse{
+  0%,100%{box-shadow:0 0 5px #a78bfa}
+  50%{box-shadow:0 0 25px #a78bfa,0 0 50px #7c3aed}
+}
+.tooltip{
+  position:absolute;bottom:55px;left:50%;transform:translateX(-50%);
+  background:#000;color:#fff;padding:3px 9px;border-radius:5px;
+  font-size:.7em;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .2s;
+}
+.map-node:hover .tooltip{opacity:1}
+#map-svg{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:1}
+
+/* ── Battle ── */
+#battle-screen{position:relative}
+.battle-layout{display:flex;gap:16px;flex:1;min-height:0}
+.battle-main{flex:3;display:flex;flex-direction:column}
+.battle-side{flex:1;display:flex;flex-direction:column;gap:8px;min-width:200px}
+
+.enemy-area{text-align:center;padding:14px 20px 8px}
+.enemy-sprite{
+  width:110px;height:110px;margin:0 auto 8px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;font-size:2.8em;
+  border:3px solid #ef4444;background:radial-gradient(circle,#2a1a1a,#1a0a0a);
+  transition:all .3s;
+}
+.enemy-sprite.hit{animation:shake .3s}
+@keyframes shake{
+  0%,100%{transform:translateX(0)}
+  25%{transform:translateX(-10px)}75%{transform:translateX(10px)}
+}
+.enemy-hp-outer{width:180px;height:10px;background:#333;border-radius:5px;margin:0 auto;overflow:hidden}
+.enemy-hp-inner{height:100%;background:linear-gradient(90deg,#dc2626,#ef4444);transition:width .4s}
+.intent-line{margin-top:6px;font-size:.8em;color:#fbbf24}
+
+.formula-bar{
+  display:flex;align-items:center;gap:6px;padding:8px 12px;
+  background:rgba(0,0,0,0.45);border-radius:8px;min-height:44px;
+  margin:6px 0;border:1px dashed #3a3a5a;flex-wrap:wrap;
+}
+.fsl{
+  min-width:52px;height:36px;border:1px dashed #555;border-radius:6px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:.78em;color:#666;padding:2px 4px;transition:all .2s;
+}
+.fsl.filled{
+  border-style:solid;border-color:#a78bfa;
+  background:rgba(124,58,237,0.25);color:#fff;font-weight:700;
+}
+
+.energy-row{display:flex;gap:3px;margin:4px 0}
+.edot{width:18px;height:18px;border-radius:50%;background:#7c3aed;transition:all .25s}
+.edot.used{background:#2a2a3a;opacity:.5}
+
+.hand-area{
+  display:flex;gap:6px;flex-wrap:wrap;justify-content:center;
+  padding:6px;min-height:120px;align-content:flex-start;
+}
+.card{
+  width:86px;height:124px;border-radius:7px;cursor:pointer;
+  position:relative;transition:all .18s;user-select:none;
+  border:2px solid #444;flex-shrink:0;font-size:.94em;
+}
+.card:hover{transform:translateY(-7px);box-shadow:0 7px 22px rgba(0,0,0,0.5)}
+.card.sel{
+  transform:translateY(-11px);border-color:#a78bfa!important;
+  box-shadow:0 0 18px rgba(167,139,250,0.5);
+}
+.card.fn{background:linear-gradient(180deg,#4c1d95,#2e1065)}
+.card.op{background:linear-gradient(180deg,#1e3a5f,#0f172a)}
+.card.vl{background:linear-gradient(180deg,#14532d,#052e16)}
+.card.bk{background:linear-gradient(180deg,#1e3a5f,#1e3a5f)}
+.card .ty{
+  position:absolute;top:3px;left:3px;font-size:.55em;
+  padding:1px 5px;border-radius:3px;color:#fff;opacity:.85;
+}
+.card.fn .ty{background:#7c3aed}
+.card.op .ty{background:#3b82f6}
+.card.vl .ty{background:#10b981}
+.card.bk .ty{background:#3b82f6}
+.card .ic{font-size:1.8em;text-align:center;margin-top:14px;line-height:1}
+.card .nm{text-align:center;font-size:.68em;margin-top:2px;font-weight:700;line-height:1.1}
+.card .ds{text-align:center;font-size:.58em;color:#aaa;padding:0 3px;line-height:1.2;margin-top:1px}
+.card .rr{position:absolute;bottom:2px;right:2px;font-size:.5em;padding:1px 4px;border-radius:2px}
+.cm{background:#555}.un{background:#3b82f6}.ra{background:#f59e0b;color:#000}
+
+.player-bar{
+  display:flex;align-items:center;gap:16px;padding:8px 16px;
+  background:rgba(0,0,0,0.3);border-radius:8px;margin-top:auto;
+}
+.hp-outer{flex:1;height:14px;background:#333;border-radius:7px;overflow:hidden}
+.hp-inner{height:100%;background:linear-gradient(90deg,#059669,#10b981);transition:width .4s}
+.blk-badge{background:#3b82f6;border-radius:6px;padding:3px 10px;font-weight:700;font-size:.85em}
+
+.side-box{background:rgba(0,0,0,0.35);border-radius:8px;padding:10px}
+.side-box h3{font-size:.82em;color:#a78bfa;margin-bottom:4px}
+.log-area{
+  flex:1;overflow-y:auto;font-size:.72em;max-height:200px;
+  background:rgba(0,0,0,0.4);border-radius:6px;padding:6px;
+}
+.log-area div{margin:1px 0;padding:1px 3px;border-radius:2px}
+.log-d{color:#ef4444}.log-b{color:#3b82f6}.log-i{color:#888}
+
+/* ── Screens ── */
+#reward-screen{justify-content:center;align-items:center;text-align:center}
+.rwd-cards{display:flex;gap:16px;margin:16px 0;flex-wrap:wrap;justify-content:center}
+#event-screen,#rest-screen{align-items:center;justify-content:center;text-align:center}
+.event-choices{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap;justify-content:center}
+#gameover-screen{justify-content:center;align-items:center;text-align:center}
+#gameover-screen h1{font-size:2.2em;margin-bottom:16px}
+
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#444;border-radius:3px}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ═══════ START ═══════ -->
+<div id="start-screen" class="screen active">
+<h1>📐 高数弑君</h1><h2>Advanced Math Slay</h2>
+<p style="color:#888;max-width:520px;margin-bottom:30px;line-height:1.7">
+你是一名数学法师。初始牌组只有<b>数字牌</b>和<b>运算符牌</b>——<br>
+打出表达式直接造成伤害。击败敌人获得<b>函数牌</b>来强化计算。<br>
+越少回合击败敌人，奖励的牌越稀有。
+</p>
+<button class="btn btn-primary" onclick="G.start()">⚔️ 开始爬塔</button>
+<p style="margin-top:18px;color:#555;font-size:.78em;line-height:1.7">
+🃏 抽牌 → 选牌组表达式 → 出牌 → 弃牌 → 洗牌循环<br>
+⚡ 每回合 3 能量 | 🛡 护盾回合结束清零<br>
+⏱ ≤2 回合 = 史诗奖励 | 3~4 = 稀有 | ≥5 = 普通<br>
+⚠ <b>牌组过大会降低抽到关键牌的概率</b>
+</p>
+</div>
+
+<!-- ═══════ MAP ═══════ -->
+<div id="map-screen" class="screen">
+<div id="top-bar">
+<div><span class="stat">❤ <span id="mhp">70/70</span></span><span class="stat">💰 <span id="mgd">0</span></span><span class="stat">🃏 <span id="mdk">10</span></span></div>
+<div class="floor" id="mfl">第 1 层</div>
+</div>
+<div id="map-container"><svg id="map-svg"></svg></div>
+<div style="text-align:center;margin-top:8px"><button class="btn btn-xs btn-primary" onclick="G.showDeck()" style="opacity:.7">📋 牌组</button></div>
+</div>
+
+<!-- ═══════ BATTLE ═══════ -->
+<div id="battle-screen" class="screen">
+<div id="top-bar">
+<div><span class="stat">❤ <span id="bhp">70/70</span></span><span class="stat">🛡 <span id="bbk">0</span></span></div>
+<div class="floor"><span id="ben">敌人</span></div>
+<div style="display:flex;gap:8px">
+<span class="stat">⚡<span id="beg">3/3</span></span>
+<span class="stat">📥<span id="bdr">0</span></span>
+<span class="stat">🗑<span id="bdi">0</span></span>
+<span class="stat" style="color:#fbbf24">⏱<span id="btn">0</span></span>
+</div>
+</div>
+<div class="battle-layout">
+<div class="battle-main">
+<div class="enemy-area">
+<div class="enemy-sprite" id="esp">👹</div>
+<h3 id="eln">极限小鬼</h3>
+<div class="enemy-hp-outer"><div class="enemy-hp-inner" id="ehpi" style="width:100%"></div></div>
+<div style="font-size:.75em;color:#aaa"><span id="ehtx">30/30</span></div>
+<div class="intent-line" id="eint">🗡 意图：攻击</div>
+</div>
+<div class="formula-bar">
+<span style="color:#888;font-size:.75em">表达式：</span>
+<div class="fsl" id="sf">函数</div><div class="fsl" id="sv1">数值₁</div>
+<div class="fsl" id="so">算符</div><div class="fsl" id="sv2">数值₂</div>
+<span style="color:#666;font-size:.8em">→</span>
+<div class="fsl" id="sr" style="min-width:66px">伤害</div>
+<button class="btn btn-xs btn-primary" id="btnex" onclick="G.exec()" disabled>⚡出牌</button>
+<button class="btn btn-xs" style="background:#444;color:#fff" onclick="G.clr()">✕</button>
+</div>
+<div class="energy-row" id="edots"></div>
+<div class="hand-area" id="hand"></div>
+<div style="text-align:center;margin:6px 0">
+<button class="btn btn-xs" style="background:#444;color:#ccc" onclick="G.endTurn()">⏭ 结束回合（弃掉手牌）</button>
+</div>
+<div class="player-bar">
+<span>❤</span><div class="hp-outer"><div class="hp-inner" id="phpi" style="width:100%"></div></div>
+<span class="blk-badge" id="pbk">🛡 0</span>
+</div>
+</div>
+<div class="battle-side">
+<div class="side-box">
+<h3>🏆 回合评级</h3>
+<p style="font-size:.68em;color:#f59e0b">≤2 回合 → 史诗牌</p>
+<p style="font-size:.68em;color:#3b82f6">3~4 回合 → 稀有牌</p>
+<p style="font-size:.68em;color:#888">≥5 回合 → 普通牌</p>
+</div>
+<div class="side-box" style="flex:1;display:flex;flex-direction:column">
+<h3>📋 战斗记录</h3>
+<div class="log-area" id="log"><div class="log-i">战斗开始。</div></div>
+</div>
+</div>
+</div>
+</div>
+
+<!-- ═══════ REWARD ═══════ -->
+<div id="reward-screen" class="screen">
+<h2 style="color:#fbbf24">🏆 胜利！</h2>
+<p id="rgrade" style="font-size:1.1em;margin:8px 0"></p>
+<p id="rgold" style="color:#888"></p>
+<p style="margin:8px 0">选一张牌加入牌组（可跳过以保持牌组精炼）：</p>
+<div class="rwd-cards" id="rcards"></div>
+<button class="btn btn-xs" style="background:#444;color:#ccc" onclick="G.skipRwd()">跳过（牌组越大越难抽到关键牌）</button>
+</div>
+
+<!-- ═══════ REST ═══════ -->
+<div id="rest-screen" class="screen">
+<h2>🏕 休息营地</h2>
+<p id="rinfo" style="color:#888;margin:16px 0"></p>
+<button class="btn btn-primary" onclick="G.rheal()">💤 休息（回复 30% 生命）</button>
+<button class="btn btn-xs" style="background:#444;color:#ccc;margin-top:12px" onclick="G.rleave()">继续前进</button>
+</div>
+
+<!-- ═══════ EVENT ═══════ -->
+<div id="event-screen" class="screen">
+<h2 id="eti" style="color:#a78bfa">?</h2>
+<p id="eds" style="color:#ccc;max-width:480px;margin:16px 0;line-height:1.6"></p>
+<div class="event-choices" id="ech"></div>
+</div>
+
+<!-- ═══════ GAMEOVER ═══════ -->
+<div id="gameover-screen" class="screen">
+<h1 id="goti">游戏结束</h1>
+<p id="goms" style="color:#888;margin:16px 0"></p>
+<button class="btn btn-primary" onclick="G.restart()">🔄 重新开始</button>
+</div>
+
+<!-- ═══════ DECK VIEW ═══════ -->
+<div id="dmod" class="hidden" style="position:absolute;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.92);z-index:100;padding:20px;overflow-y:auto">
+<button class="btn btn-xs" style="background:#ef4444;color:#fff;position:sticky;top:8px" onclick="this.parentElement.classList.add('hidden')">✕ 关闭</button>
+<h3 style="color:#a78bfa;margin:12px 0">📋 牌组（共 <span id="dsum">0</span> 张）</h3>
+<p style="font-size:.72em;color:#888;margin-bottom:12px">牌组越大，每回合抽到特定关键牌的概率越低。精炼牌组是爬塔的关键。</p>
+<div id="dlist" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+</div>
+
+</div>
+
+<script>
+"use strict";
+/* ════════════════════════════ CARD DATABASE ════════════════════════════
+ * t = type: v=value, o=operator, f=function, b=block
+ * r = rarity: c=common, u=uncommon, R=rare (史诗)
+ * ca = calc(value)   ca2 = calc(a,b)   pa = paramCount(2 for integral)
+ * val = static value (for value & block cards)
+ */
+const CD={
+// ── 数值牌 17 张 ──
+v_m3:{id:'v_m3',t:'v',n:'−3',ic:'−3',ds:'负三',r:'c',val:-3},
+v_m2:{id:'v_m2',t:'v',n:'−2',ic:'−2',ds:'负二',r:'c',val:-2},
+v_m1:{id:'v_m1',t:'v',n:'−1',ic:'−1',ds:'负一',r:'c',val:-1},
+v0:{id:'v0',t:'v',n:'0',ic:'0',ds:'零',r:'c',val:0},
+v1:{id:'v1',t:'v',n:'1',ic:'1',ds:'壹',r:'c',val:1},
+v2:{id:'v2',t:'v',n:'2',ic:'2',ds:'贰',r:'c',val:2},
+v3:{id:'v3',t:'v',n:'3',ic:'3',ds:'叁',r:'c',val:3},
+v4:{id:'v4',t:'v',n:'4',ic:'4',ds:'肆',r:'u',val:4},
+v5:{id:'v5',t:'v',n:'5',ic:'5',ds:'伍',r:'u',val:5},
+v_m5:{id:'v_m5',t:'v',n:'−5',ic:'−5',ds:'负五',r:'u',val:-5},
+v6:{id:'v6',t:'v',n:'6',ic:'6',ds:'陆',r:'u',val:6},
+v7:{id:'v7',t:'v',n:'7',ic:'7',ds:'柒',r:'u',val:7},
+pi:{id:'pi',t:'v',n:'π',ic:'π',ds:'≈3.14',r:'u',val:3},
+e_v:{id:'e_v',t:'v',n:'e',ic:'e',ds:'≈2.72',r:'u',val:3},
+half:{id:'half',t:'v',n:'½',ic:'½',ds:'0.5→0',r:'R',val:0},
+inf:{id:'inf',t:'v',n:'∞',ic:'∞',ds:'∞→10',r:'R',val:10},
+xvar:{id:'xvar',t:'v',n:'x',ic:'x',ds:'x=4',r:'R',val:4},
+// ── 运算符牌 8 张 ──
+plus:{id:'plus',t:'o',n:'＋',ic:'＋',ds:'a＋b',r:'c',ca:(a,b)=>a+b},
+minus:{id:'minus',t:'o',n:'−',ic:'−',ds:'a−b',r:'c',ca:(a,b)=>a-b},
+times:{id:'times',t:'o',n:'×',ic:'×',ds:'a×b',r:'c',ca:(a,b)=>a*b},
+div:{id:'div',t:'o',n:'÷',ic:'÷',ds:'a÷b',r:'c',ca:(a,b)=>b!==0?Math.floor(a/b):0},
+pow:{id:'pow',t:'o',n:'^',ic:'^',ds:'aᵇ (b≤4)',r:'u',ca:(a,b)=>Math.floor(Math.pow(a,Math.min(Math.abs(b),4)))},
+mod:{id:'mod',t:'o',n:'mod',ic:'%',ds:'a mod b',r:'u',ca:(a,b)=>b!==0?a%b:0},
+comb:{id:'comb',t:'o',n:'C',ic:'C',ds:'C(a,b)',r:'R',ca:(a,b)=>{if(b<0)return 0;let r=1;for(let i=0;i<Math.min(b,99);i++)r=r*(a-i)/(i+1);return Math.abs(Math.floor(r))}},
+fact:{id:'fact',t:'o',n:'!',ic:'!',ds:'a! (a≤7)',r:'R',ca:(a,b)=>{let r=1;for(let i=2;i<=Math.min(Math.abs(a),7);i++)r*=i;return r}},
+// ── 基本函数牌 7 张 ──
+f_abs:{id:'f_abs',t:'f',n:'|x|',ic:'|x|',ds:'|v|×2+1',r:'c',ca:v=>Math.abs(v)*2+1},
+f_sqr:{id:'f_sqr',t:'f',n:'x²',ic:'x²',ds:'v²',r:'c',ca:v=>v*v},
+f_sqrt:{id:'f_sqrt',t:'f',n:'√x',ic:'√',ds:'3√|v|',r:'c',ca:v=>Math.floor(3*Math.sqrt(Math.abs(v)))},
+f_sin:{id:'f_sin',t:'f',n:'sin x',ic:'sin',ds:'|sin(vπ/6)|×5',r:'c',ca:v=>Math.abs(Math.round(5*Math.sin(v*Math.PI/6)))},
+f_cos:{id:'f_cos',t:'f',n:'cos x',ic:'cos',ds:'|cos(vπ/6)|×5',r:'c',ca:v=>Math.abs(Math.round(5*Math.cos(v*Math.PI/6)))},
+f_tan:{id:'f_tan',t:'f',n:'tan x',ic:'tan',ds:'tan(vπ/6)×6',r:'c',ca:v=>{let t=Math.tan(v*Math.PI/6);return isFinite(t)?Math.abs(Math.round(6*t)):18}},
+f_ddx:{id:'f_ddx',t:'f',n:'d/dx',ic:'∂ₓ',ds:'导:常→0,x→1',r:'c',ca:v=>v===0?0:v*2},
+// ── 高等函数牌 6 张 ──
+f_ln:{id:'f_ln',t:'f',n:'ln x',ic:'ln',ds:'ln(|v|+1)×4',r:'u',ca:v=>Math.floor(4*Math.log(Math.abs(v)+1))},
+f_exp:{id:'f_exp',t:'f',n:'eˣ',ic:'eˣ',ds:'eᵛ×2(≤20)',r:'u',ca:v=>Math.min(Math.floor(Math.exp(v)),20)*2},
+f_d2:{id:'f_d2',t:'f',n:'d²/dx²',ic:'∂²ₓ',ds:'二阶导×3',r:'u',ca:v=>v*3},
+f_sigma:{id:'f_sigma',t:'f',n:'Σ i',ic:'Σ',ds:'∑ᵢ₌₁ᵛ i',r:'u',ca:v=>Math.floor(v*(v+1)/2)},
+f_grad:{id:'f_grad',t:'f',n:'∇f',ic:'∇',ds:'梯度 v×4',r:'u',ca:v=>v*4},
+f_sq:{id:'f_sq',t:'f',n:'夹逼',ic:'⇉',ds:'(3v+5)÷2',r:'u',ca:v=>Math.floor((3*v+5)/2)},
+// ── 定积分 & 极限牌 3 张 ──
+f_int:{id:'f_int',t:'f',n:'∫ₐᵇ x dx',ic:'∫',ds:'(b²−a²)/2',r:'u',pa:2,ca2:(a,b)=>Math.floor(Math.abs(b*b-a*a)/2)},
+f_int2:{id:'f_int2',t:'f',n:'∫ₐᵇ x² dx',ic:'∫²',ds:'|b³−a³|/3',r:'u',pa:2,ca2:(a,b)=>Math.floor(Math.abs(b*b*b-a*a*a)/3)},
+f_lim:{id:'f_lim',t:'f',n:'lim x²',ic:'lim',ds:'a²/2',r:'u',ca:v=>Math.floor(v*v/2)},
+// ── 史诗函数牌 7 张 ──
+f_taylor:{id:'f_taylor',t:'f',n:'泰勒展开',ic:'≋',ds:'v+v²/2+v³/6',r:'R',ca:v=>Math.floor(v+v*v/2+v*v*v/6)},
+f_lhop:{id:'f_lhop',t:'f',n:'洛必达',ic:'∞̇',ds:'v×5+3',r:'R',ca:v=>v*5+3},
+f_parts:{id:'f_parts',t:'f',n:'分部积分',ic:'∬',ds:'v×3+7',r:'R',ca:v=>v*3+7},
+f_dbl:{id:'f_dbl',t:'f',n:'∬重积分',ic:'∬',ds:'v³/3+v',r:'R',ca:v=>Math.floor(v*v*v/3+v)},
+f_series:{id:'f_series',t:'f',n:'幂级数',ic:'≋',ds:'v+v²+v³/2',r:'R',ca:v=>Math.floor(v+v*v+v*v*v/2)},
+f_intR:{id:'f_intR',t:'f',n:'∫ₐᵇ eˣ dx',ic:'∫ₑ',ds:'eᵇ−eᵃ',r:'R',pa:2,ca2:(a,b)=>Math.abs(Math.floor(Math.exp(Math.min(b,5))-Math.exp(Math.min(a,5))))},
+f_limR:{id:'f_limR',t:'f',n:'lim eˣ',ic:'limₑ',ds:'eᵃ',r:'R',ca:v=>Math.floor(Math.exp(Math.min(v,6)))},
+// ── 格挡牌 2 张 ──
+block:{id:'block',t:'b',n:'格挡',ic:'🛡',ds:'+5护盾',r:'c',val:5},
+block_p:{id:'block_p',t:'b',n:'强化格挡',ic:'🛡⁺',ds:'+8护盾',r:'u',val:8},
+};
+const ALL_IDS=Object.keys(CD);
+const SD=['v_m2','v_m1','v0','v1','v2','v3','plus','minus','times','div'];
+
+const EN={
+lim_imp:{n:'极限小鬼',ic:'👾',hp:22,mh:22,atk:5,blk:0,g:14,ds:'ε−δ难不住我！'},
+deriv_slime:{n:'导数史莱姆',ic:'🟢',hp:26,mh:26,atk:6,blk:2,g:16,ds:'f′(x)就是我！'},
+integral_knight:{n:'积分骑士',ic:'⚔',hp:36,mh:36,atk:8,blk:4,g:20,ds:'∫是我的剑！'},
+series_mage:{n:'级数法师',ic:'🧙',hp:32,mh:32,atk:7,blk:6,g:18,ds:'Σ无穷无尽…'},
+matrix_golem:{n:'矩阵魔像',ic:'🗿',hp:44,mh:44,atk:9,blk:8,g:24,ds:'det≠0！'},
+vector_dragon:{n:'向量巨龙',ic:'🐉',hp:40,mh:40,atk:11,blk:3,g:22,ds:'方向即力量！'},
+e1:{n:'微分方程·魔王',ic:'👑',hp:52,mh:52,atk:12,blk:5,g:30,ds:'y″+y=0！'},
+e2:{n:'重积分·巨兽',ic:'🦍',hp:62,mh:62,atk:11,blk:10,g:32,ds:'∬∬碾压一切！'},
+b1:{n:'泰勒·终极展开',ic:'💀',hp:66,mh:66,atk:11,blk:7,g:45,ds:'无限项…无限力量…'},
+b2:{n:'拉格朗日·中值定理',ic:'👻',hp:84,mh:84,atk:14,blk:9,g:55,ds:'ξ在某处…'},
+b3:{n:'柯西·收敛判官',ic:'😈',hp:104,mh:104,atk:15,blk:11,g:70,ds:'收敛还是发散？'},
+};
+
+const EV=[
+{ti:'📚 古老图书馆',ds:'书架上有一本发光的数学典籍。',ch:[
+{tx:'📖 阅读古书（获得 1 张稀有函数牌）',ac:'uncommon_card'},
+{tx:'🔍 搜索书架（获得 20 金币）',ac:'gold_20'},
+{tx:'🚪 离开',ac:'nothing'}]},
+{ti:'🧪 炼金实验室',ds:'老学者在做数学实验。',ch:[
+{tx:'🧪 参与实验（回复 20% HP）',ac:'heal_20'},
+{tx:'⚗ 偷药水（−10 HP，获得随机牌）',ac:'card_lose_hp'},
+{tx:'🚪 拒绝',ac:'nothing'}]},
+{ti:'🌌 空间裂隙',ds:'数学裂隙连接着另一个维度。',ch:[
+{tx:'🌌 跳入（获得随机牌）',ac:'random_card'},
+{tx:'👀 观察（无事发生）',ac:'nothing'}]},
+{ti:'💰 商人谜题',ds:'"答对此题有奖。"  lim_{x→∞} 1/x = ?',ch:[
+{tx:'0（正确 → 25 金币）',ac:'gold_25'},
+{tx:'1',ac:'nothing'},
+{tx:'∞',ac:'nothing'}]},
+{ti:'🔮 预言之镜',ds:'镜子映出未来。',ch:[
+{tx:'🔮 窥视（下个敌人 HP−20%）',ac:'weaken'},
+{tx:'🪞 砸碎（10 金币）',ac:'gold_10'}]},
+];
+
+/* ════════════════════════════ GAME ENGINE ════════════════════════════ */
+const G={
+hp:70,mh:70,gold:0,fl:0,cn:null, dk:[],dp:[],hd:[],di:[],
+en:3,me:3,blk:0, em:null,eh:0,emh:0,eblk:0,
+fm:{f:null,v1:null,o:null,v2:null}, mn:[],wn:false,turn:0,_rn:null,
+
+/* ── helpers ── */
+$(id){return document.getElementById(id);},
+shf(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}},
+show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));this.$(id).classList.add('active');},
+log(t,m){const l=this.$('log'),e=document.createElement('div');e.className='log-'+(t==='d'?'d':t==='b'?'b':'i');e.textContent=m;l.appendChild(e);l.scrollTop=l.scrollHeight;alert}, tag(c){const a=c.r==='c'?'普通':c.r==='u'?'稀有':'史诗';return a;}, rc(c){return c.r==='c'?'cm':c.r==='u'?'un':'ra';}, cls(c){return c.t==='f'?'fn':c.t==='o'?'op':c.t==='b'?'bk':'vl';}, tn(c){return c.t==='f'?'函数':c.t==='o'?'算符':c.t==='b'?'防御':'数值';},
+
+start(){this.hp=70;this.mh=70;this.gold=0;this.dk=[...SD];this.fl=0;this.wn=false;this.genMap();this.show('map-screen');this.rmap();},
+restart(){this.start();},
+
+/* ── Map ── */
+genMap(){
+const cs=[
+[{ty:'enemy',ek:'lim_imp'},{ty:'enemy',ek:'deriv_slime'},{ty:'rest'},{ty:'elite',ek:'e1'},{ty:'event'},{ty:'enemy',ek:'lim_imp'}],
+[{ty:'enemy',ek:'integral_knight'},{ty:'event'},{ty:'rest'},{ty:'enemy',ek:'series_mage'},{ty:'elite',ek:'e2'},{ty:'enemy',ek:'integral_knight'}],
+[{ty:'enemy',ek:'matrix_golem'},{ty:'enemy',ek:'vector_dragon'},{ty:'rest'},{ty:'event'},{ty:'elite',ek:'e2'},{ty:'enemy',ek:'matrix_golem'}],
+];
+this.mn=cs.map((r,f)=>r.map((n,i)=>({...n,id:'f'+f+'n'+i,done:false})));
+this.mn.forEach(r=>this.shf(r));
+this.cn={fl:0,ix:0};
+},
+rmap(){
+const ct=this.$('map-container');ct.querySelectorAll('.floor-row').forEach(e=>e.remove());
+this.$('map-svg').innerHTML='';
+const im={enemy:'⚔',elite:'💀',rest:'🏕',event:'❓',boss:'👑'};
+const tn={enemy:'敌人',elite:'精英',rest:'休息',event:'事件',boss:'Boss'};
+for(let f=0;f<3;f++){
+const row=document.createElement('div');row.className='floor-row';row.id='fr-'+f;
+for(let i=0;i<this.mn[f].length;i++){
+const nd=this.mn[f][i],el=document.createElement('div');
+el.className='map-node '+nd.ty;
+if(nd.done)el.classList.add('done');
+if(this.cn&&this.cn.fl===f&&this.cn.ix===i)el.classList.add('cur');
+el.id=nd.id;el.innerHTML=im[nd.ty]||'?';
+const tp=document.createElement('div');tp.className='tooltip';
+tp.textContent=nd.ek&&EN[nd.ek]?EN[nd.ek].n:tn[nd.ty]||'';
+el.appendChild(tp);
+el.onclick=()=>{
+if(nd.done)return;
+const cf=this.cn.fl,ci=this.cn.ix;
+const ok=(f===cf+1&&Math.abs(i-ci)<=1)||(f===cf&&Math.abs(i-ci)<=1);
+if(!ok)return;
+this.cn={fl:f,ix:i};this.rmap();
+if(nd.ty==='rest')this.erest(nd);
+else if(nd.ty==='event')this.eevent(nd);
+else this.eb(nd);
+};
+if(this.cn){const cf=this.cn.fl,ci=this.cn.ix;
+if(f<cf)el.classList.add('done');
+else if(f===cf&&i<ci)el.classList.add('done');
+else if(f===cf+1&&Math.abs(i-ci)>1)el.classList.add('lock');
+else if(f>cf+1)el.classList.add('lock');
+}row.appendChild(el);}ct.appendChild(row);}
+setTimeout(()=>this.dlines(),150);
+this.$('mfl').textContent='第 '+(this.fl+1)+' 层';
+this.$('mhp').textContent=this.hp+'/'+this.mh;
+this.$('mgd').textContent=this.gold;
+this.$('mdk').textContent=this.dk.length;
+},
+dlines(){
+const svg=this.$('map-svg'),pw=svg.parentElement.clientWidth,ph=svg.parentElement.clientHeight;
+svg.setAttribute('viewBox','0 0 '+pw+' '+ph);
+for(let f=0;f<2;f++){
+const rA=this.$('fr-'+f),rB=this.$('fr-'+(f+1));
+if(!rA||!rB)continue;
+const nA=rA.querySelectorAll('.map-node:not(.lock)'),nB=rB.querySelectorAll('.map-node:not(.lock)');
+nA.forEach((a,ai)=>{nB.forEach((b,bi)=>{
+if(Math.abs(ai-bi)<=1){
+const ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect(),cr=svg.parentElement.getBoundingClientRect();
+const l=document.createElementNS('http://www.w3.org/2000/svg','line');
+l.setAttribute('x1',ra.left+ra.width/2-cr.left);l.setAttribute('y1',ra.top+ra.height/2-cr.top);
+l.setAttribute('x2',rb.left+rb.width/2-cr.left);l.setAttribute('y2',rb.top+rb.height/2-cr.top);
+l.setAttribute('stroke','#333');l.setAttribute('stroke-width','2');svg.appendChild(l);
+}})})}
+},
+showDeck(){
+this.$('dmod').classList.remove('hidden');this.$('dsum').textContent=this.dk.length;
+const l=this.$('dlist');l.innerHTML='';const cnt={};
+this.dk.forEach(id=>{cnt[id]=(cnt[id]||0)+1;});
+Object.entries(cnt).forEach(([id,n])=>{
+const c=CD[id];if(!c)return;
+const el=document.createElement('div');el.className='card '+this.cls(c);el.style.cursor='default';
+el.innerHTML='<span class="ty">'+this.tn(c)+'</span><div class="ic">'+c.ic+'</div><div class="nm">'+c.n+' ×'+n+'</div><div class="rr '+this.rc(c)+'">'+this.tag(c)+'</div>';
+l.appendChild(el);
+});
+},
+
+/* ── Battle ── */
+eb(nd){
+this.turn=0;let ek=nd.ek||'lim_imp';
+if(nd.ty==='boss'){const bs=[EN.b1,EN.b2,EN.b3];this.em={...bs[this.fl]};this.em.boss=true;}
+else this.em={...EN[ek]};
+if(this.wn){this.em.hp=Math.floor(this.em.hp*0.8);this.em.mh=this.em.hp;this.wn=false;}
+this.eh=this.em.hp;this.emh=this.em.mh;this.eblk=0;
+this.blk=0;this.en=this.me;this.fm={f:null,v1:null,o:null,v2:null};
+this.dp=[...this.dk];this.shf(this.dp);this.hd=[];this.di=[];
+this.show('battle-screen');this.ubu();this.newTurn();
+this.log('i','⚔ '+this.em.n+' 出现了！ '+this.em.ds);
+},
+newTurn(){
+this.turn++;this.en=this.me;this.$('btn').textContent=this.turn;
+this.draw(5);this.ubu();this.log('i','── 第 '+this.turn+' 回合 ──');
+},
+draw(n){
+for(let i=0;i<n;i++){
+if(this.dp.length===0){if(this.di.length===0)break;this.dp=[...this.di];this.di=[];this.shf(this.dp);this.log('i','🔄 弃牌堆洗入抽牌堆');}
+this.hd.push(this.dp.pop());
+}this.rh();this.ubu();
+},
+rh(){
+const a=this.$('hand');a.innerHTML='';
+this.hd.forEach(cid=>{
+const c=CD[cid];if(!c)return;
+const el=document.createElement('div');el.className='card '+this.cls(c);el.setAttribute('data-cid',cid);
+if(this.inF(cid))el.classList.add('sel');
+const rr=this.tag(c).charAt(0);
+el.innerHTML='<span class="ty">'+this.tn(c)+'</span><div class="ic">'+c.ic+'</div><div class="nm">'+c.n+'</div><div class="ds">'+c.ds+'</div><div class="rr '+this.rc(c)+'">'+rr+'</div>';
+if(c.t==='b')el.onclick=()=>this.playBlock(cid);
+else el.onclick=()=>this.cardClick(cid);
+a.appendChild(el);
+});
+},
+inF(cid){const f=this.fm;return cid===f.f||cid===f.v1||cid===f.o||cid===f.v2;},
+
+cardClick(cid){
+const c=CD[cid],f=this.fm;
+if(c.t==='f'){
+if(f.f===cid){f.f=null;f.v1=null;f.o=null;f.v2=null;}else{f.f=cid;f.v1=null;f.o=null;f.v2=null;}
+}else if(c.t==='v'){
+if(f.v1===cid){f.v1=null;f.o=null;f.v2=null;}
+else if(!f.v1){f.v1=cid;}
+else if(f.v2===cid){f.v2=null;}
+else if(f.o&&!f.v2){f.v2=cid;}
+else{f.v1=cid;f.o=null;f.v2=null;}
+}else if(c.t==='o'){
+if(!f.v1){this.log('i','⚠ 请先选择数值牌');return;}
+if(f.o===cid){f.o=null;f.v2=null;}else{f.o=cid;f.v2=null;}
+}
+this.ufu();this.rh();
+},
+clr(){this.fm={f:null,v1:null,o:null,v2:null};this.ufu();this.rh();},
+
+ufu(){
+const f=this.fm;
+const us=(id,cid,def)=>{const el=this.$(id);if(cid){el.textContent=CD[cid].ic||CD[cid].n;el.classList.add('filled');}else{el.textContent=def;el.classList.remove('filled');}};
+us('sf',f.f,'函数');us('sv1',f.v1,'数值₁');us('so',f.o,'算符');us('sv2',f.v2,'数值₂');
+const re=this.$('sr'),btn=this.$('btnex');
+if(!f.v1){re.textContent='伤害';re.classList.remove('filled');btn.disabled=true;return;}
+let pv=this.calc();re.textContent=pv+' 伤';re.classList.add('filled');btn.disabled=false;
+},
+calc(){
+const f=this.fm;if(!f.v1)return 0;
+let d;
+if(f.f){const fc=CD[f.f];
+if(fc.pa===2&&f.v2){d=fc.ca2(CD[f.v1].val,CD[f.v2].val);}
+else{let cmb=CD[f.v1].val;if(f.o&&f.v2){const oc=CD[f.o];cmb=oc.id==='fact'?oc.ca(cmb,0):oc.ca(cmb,CD[f.v2].val);}d=fc.ca(Math.floor(cmb));}
+}else{d=CD[f.v1].val;if(f.o&&f.v2){const oc=CD[f.o];d=oc.id==='fact'?oc.ca(d,0):oc.ca(d,CD[f.v2].val);}}
+return Math.max(0,Math.floor(d));
+},
+exec(){
+if(this.en<=0){this.log('i','⚠ 能量不足！');return;}
+const f=this.fm;if(!f.v1)return;
+let dmg=this.calc();this.en--;
+const used=[f.f,f.v1,f.o,f.v2].filter(Boolean);
+used.forEach(cid=>{const idx=this.hd.indexOf(cid);if(idx>=0){this.hd.splice(idx,1);this.di.push(cid);}});
+this.fm={f:null,v1:null,o:null,v2:null};
+let ad=dmg;
+if(this.eblk>0){const b=Math.min(this.eblk,ad);this.eblk-=b;ad-=b;this.log('b','🛡 敌人护盾吸收 '+b+' 点');}
+this.eh-=ad;this.log('d','💥 造成 '+dmg+' 伤害！');
+if(this.eh<=0){this.eh=0;this.ubu();this.rh();this.ufu();setTimeout(()=>this.vic(),600);return;}
+this.ubu();this.rh();this.ufu();
+},
+playBlock(cid){
+if(this.en<=0)return;
+const c=CD[cid];this.en--;
+const idx=this.hd.indexOf(cid);if(idx>=0){this.hd.splice(idx,1);this.di.push(cid);}
+this.blk+=c.val;this.log('b','🛡 获得 '+c.val+' 护盾');
+this.ubu();this.rh();
+},
+endTurn(){
+this.di.push(...this.hd);this.hd=[];this.blk=0;this.eblk=0;
+this.log('i','🗑 手牌弃入弃牌堆');
+if(this.eh<this.emh*0.3&&this.em.blk>0&&Math.random()<0.3){this.eblk=this.em.blk;this.log('i',this.em.n+' 防御 (+'+this.eblk+'🛡)');}
+let dmg=this.em.atk;this.hp-=dmg;
+this.log('d','🗡 '+this.em.n+' 造成 '+this.em.atk+' 伤害');
+const esp=this.$('esp');esp.classList.add('hit');setTimeout(()=>esp.classList.remove('hit'),300);
+if(this.hp<=0){this.hp=0;this.ubu();setTimeout(()=>this.def(),500);return;}
+this.newTurn();
+},
+ubu(){
+this.$('bhp').textContent=this.hp+'/'+this.mh;this.$('bbk').textContent=this.blk;
+this.$('beg').textContent=this.en+'/'+this.me;
+this.$('bdr').textContent=this.dp.length;this.$('bdi').textContent=this.di.length;
+if(this.em){this.$('ben').textContent=this.em.n;this.$('eln').textContent=this.em.n;this.$('esp').textContent=this.em.ic;this.$('eint').textContent='🗡 意图：攻击 '+this.em.atk+' 点 | 🛡 护盾 '+this.eblk;}
+this.$('ehtx').textContent=this.eh+'/'+this.emh;this.$('ehpi').style.width=(this.eh/this.emh*100)+'%';
+this.$('phpi').style.width=(this.hp/this.mh*100)+'%';this.$('pbk').textContent='🛡 '+this.blk;
+const d=this.$('edots');d.innerHTML='';for(let i=0;i<this.me;i++){const o=document.createElement('div');o.className='edot'+(i>=this.en?' used':'');d.appendChild(o);}
+},
+
+/* ── Victory ── */
+rgrade(){if(this.turn<=2)return{lb:'⚡ 闪电战！',rty:'R',col:'#f59e0b'};if(this.turn<=4)return{lb:'👍 不错的速度',rty:'u',col:'#3b82f6'};return{lb:'💪 稳扎稳打',rty:'c',col:'#888'};},
+vic(){
+const gr=this.rgrade(),goldR=this.em.g||14;this.gold+=goldR;
+this.mn[this.cn.fl][this.cn.ix].done=true;this.fl=this.cn.fl;
+if(this.em.boss){
+if(this.fl>=2){this.show('gameover-screen');this.$('goti').textContent='👑 你征服了高数之塔！';this.$('goti').style.color='#fbbf24';this.$('goms').textContent='数学的力量击败了所有魔王。数学，即是真理！';return;}
+this.fl++;this.cn={fl:this.fl,ix:0};this.hp=Math.min(this.mh,this.hp+Math.floor(this.mh*0.3));this.show('map-screen');this.rmap();return;
+}this.showRwd(gr,goldR);
+},
+showRwd(gr,goldR){
+this.show('reward-screen');
+this.$('rgrade').innerHTML='<span style="color:'+gr.col+';font-size:1.2em">'+gr.lb+'（'+this.turn+' 回合 → '+(gr.rty==='R'?'史诗':gr.rty==='u'?'稀有':'普通')+'奖励）</span>';
+this.$('rgold').textContent='💰 +'+goldR+' 金币 | 当前：'+this.gold;
+const ct=this.$('rcards');ct.innerHTML='';
+this.genRwd(3,gr.rty).forEach(c=>{
+const el=document.createElement('div');el.className='card '+this.cls(c);
+el.style.cssText='width:96px;height:134px;cursor:pointer';
+el.innerHTML='<span class="ty">'+this.tn(c)+'</span><div class="ic">'+c.ic+'</div><div class="nm">'+c.n+'</div><div class="ds">'+c.ds+'</div><div class="rr '+this.rc(c)+'">'+this.tag(c)+'</div>';
+el.onclick=()=>{this.dk.push(c.id);this.show('map-screen');this.rmap();};
+ct.appendChild(el);
+});
+},
+skipRwd(){this.show('map-screen');this.rmap();},
+genRwd(n,tr){
+const by={R:[],u:[],c:[]};
+ALL_IDS.forEach(id=>{const c=CD[id];if(c.r==='R')by.R.push(id);else if(c.r==='u')by.u.push(id);else by.c.push(id);});
+let pool=[];if(tr==='R')pool=[...by.R,...by.R,...by.u];else if(tr==='u')pool=[...by.u,...by.u,...by.R,...by.c];else pool=[...by.c,...by.c,...by.u];
+this.shf(pool);const res=[],seen=new Set();
+for(let i=0;i<pool.length&&res.length<n;i++){if(!seen.has(pool[i])){seen.add(pool[i]);res.push(CD[pool[i]]);}}
+return res;
+},
+def(){this.show('gameover-screen');this.$('goti').textContent='💀 你被击败了';this.$('goti').style.color='#ef4444';this.$('goms').textContent='在第 '+(this.fl+1)+' 层倒下。复习高数再战！';},
+
+/* ── Rest ── */
+erest(nd){this._rn=nd;this.show('rest-screen');this.$('rinfo').textContent='当前 HP：'+this.hp+'/'+this.mh;},
+rheal(){const h=Math.floor(this.mh*0.3);this.hp=Math.min(this.mh,this.hp+h);this.$('rinfo').textContent='回复 '+h+' HP！当前：'+this.hp+'/'+this.mh;},
+rleave(){if(this._rn)this.mn[this.cn.fl][this.cn.ix].done=true;this.show('map-screen');this.rmap();},
+
+/* ── Event ── */
+eevent(nd){
+const ev=EV[Math.floor(Math.random()*EV.length)];
+this.show('event-screen');this.$('eti').textContent=ev.ti;this.$('eds').textContent=ev.ds;
+const ce=this.$('ech');ce.innerHTML='';
+ev.ch.forEach(ch=>{const btn=document.createElement('button');btn.className='btn btn-xs btn-primary';btn.textContent=ch.tx;btn.onclick=()=>this.resEv(ch.ac,nd);ce.appendChild(btn);});
+},
+resEv(ac,nd){
+const pick=rty=>this.genRwd(1,rty)[0];
+switch(ac){
+case'uncommon_card':{const c=pick('u');this.dk.push(c.id);alert('获得：'+c.n);break;}
+case'gold_20':this.gold+=20;alert('+20 金币');break;
+case'gold_25':this.gold+=25;alert('正确！+25 金币');break;
+case'gold_10':this.gold+=10;alert('+10 金币');break;
+case'heal_20':{const h=Math.floor(this.mh*0.2);this.hp=Math.min(this.mh,this.hp+h);alert('回复 '+h+' HP');break;}
+case'card_lose_hp':this.hp=Math.max(1,this.hp-10);{const c=pick('u');this.dk.push(c.id);alert('−10 HP，获得 '+c.n);}break;
+case'random_card':{const c=pick('c');this.dk.push(c.id);alert('获得 '+c.n);}break;
+case'weaken':this.wn=true;alert('下个敌人 HP−20%');break;
+}
+nd.done=true;this.mn[this.cn.fl][this.cn.ix].done=true;this.show('map-screen');this.rmap();
+},
+};
+</script>
+</body>
+</html>
