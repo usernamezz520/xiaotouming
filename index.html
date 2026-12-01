@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>高数卡牌对战</title>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['$','$'], ['\(','\)']],
+    displayMath: [['$$','$$'], ['\[','\]']]
+  }
+};
+</script>
+<script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+<style>
+:root{--bg:#0a0a0f;--surface:#141420;--surface2:#1a1a2e;--gold:#d4a853;--blue:#5b9bd5;--green:#4caf84;--red:#e0556a;--text:#e0e0e0;--text2:#888;--border:#2a2a3e}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;user-select:none;-webkit-tap-highlight-color:transparent}
+#app{max-width:420px;margin:0 auto;min-height:100vh;position:relative}
+.page{display:none;padding:16px;min-height:100vh;flex-direction:column}
+.page.active{display:flex}
+.game-header{text-align:center;padding:24px 0 12px}
+.game-header .logo{font-size:32px;margin-bottom:4px}
+.game-header h1{font-size:20px;color:var(--gold);letter-spacing:2px;margin-bottom:4px}
+.game-header .subtitle{font-size:12px;color:var(--text2)}
+.card{border-radius:12px;padding:16px;margin:8px;position:relative;border:2px solid var(--border)}
+.card.common{border-color:#888;background:linear-gradient(135deg,var(--surface),#1a1a20)}
+.card.rare{border-color:var(--blue);background:linear-gradient(135deg,var(--surface),#1a1f30);box-shadow:0 0 12px rgba(91,155,213,0.15)}
+.card.legendary{border-color:var(--gold);background:linear-gradient(135deg,var(--surface),#2a2418);box-shadow:0 0 16px rgba(212,168,83,0.2)}
+.card .rarity-badge{position:absolute;top:8px;right:8px;font-size:10px;padding:2px 8px;border-radius:10px}
+.card .rarity-badge.common{background:#555;color:#ccc}
+.card .rarity-badge.rare{background:var(--blue);color:#fff}
+.card .rarity-badge.legendary{background:var(--gold);color:#1a1a1a}
+.card .card-name{font-size:14px;font-weight:bold;margin-bottom:4px}
+.card .card-body{font-size:16px;text-align:center;padding:8px 0;min-height:40px;display:flex;align-items:center;justify-content:center}
+.btn{padding:12px 24px;border:none;border-radius:8px;font-size:15px;cursor:pointer;font-weight:bold;transition:all 0.2s;text-align:center;display:inline-block}
+.btn:active{transform:scale(0.96)}
+.btn-primary{background:var(--gold);color:#1a1a1a}
+.btn-secondary{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+.btn-danger{background:var(--red);color:#fff}
+.btn-sm{padding:8px 16px;font-size:13px}
+.btn-block{display:block;width:100%}
+.bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:420px;display:flex;background:var(--surface);border-top:1px solid var(--border);z-index:100}
+.bottom-nav .nav-item{flex:1;text-align:center;padding:10px 0;font-size:12px;color:var(--text2);cursor:pointer}
+.bottom-nav .nav-item.active{color:var(--gold)}
+.bottom-nav .nav-icon{font-size:20px;display:block}
+.section{padding:12px 0}
+.section-title{font-size:16px;color:var(--blue);margin:12px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--border)}
+.card-list{display:flex;flex-wrap:wrap;gap:8px}
+.card-list .card{flex:0 0 calc(50% - 12px);margin:0}
+.info-bar{display:flex;justify-content:space-around;padding:12px;background:var(--surface);border-radius:12px;margin:8px 0}
+.info-item{text-align:center}
+.info-value{font-size:20px;font-weight:bold;color:var(--gold)}
+.info-label{font-size:11px;color:var(--text2)}
+.option-btn{padding:14px;border:2px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font-size:14px;cursor:pointer;text-align:left;margin:6px 0;width:100%;transition:all 0.2s}
+.option-btn:active{background:var(--surface2)}
+.option-btn.correct{border-color:var(--green)!important;background:rgba(76,175,132,0.15)!important}
+.option-btn.wrong{border-color:var(--red)!important;background:rgba(224,85,106,0.15)!important}
+.hand-area{display:flex;gap:6px;overflow-x:auto;padding:8px 0;min-height:80px}
+.hand-area .mini-card{flex:0 0 80px;height:100px;border-radius:8px;border:1px solid var(--border);background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;cursor:pointer;text-align:center;transition:all 0.2s}
+.hand-area .mini-card.selected{border-color:var(--gold);box-shadow:0 0 10px rgba(212,168,83,0.3)}
+.modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);z-index:200;display:flex;align-items:center;justify-content:center}
+.modal{background:var(--surface);border-radius:16px;padding:24px;max-width:360px;width:90%;text-align:center;border:1px solid var(--border)}
+.modal h3{font-size:18px;margin-bottom:12px}
+.modal p{font-size:13px;color:var(--text2);margin-bottom:16px}
+.toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:var(--surface);border:1px solid var(--gold);color:var(--gold);padding:10px 20px;border-radius:8px;font-size:13px;z-index:300;box-shadow:0 4px 20px rgba(0,0,0,0.3);transition:opacity 0.3s}
+.tabs{display:flex;gap:4px;margin:8px 0;flex-wrap:wrap}
+.tab{padding:6px 14px;border-radius:16px;font-size:12px;background:var(--surface2);color:var(--text2);cursor:pointer;border:1px solid transparent}
+.tab.active{background:var(--surface);border-color:var(--gold);color:var(--gold)}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulse{0%,100%{box-shadow:0 0 8px rgba(212,168,83,0.2)}50%{box-shadow:0 0 20px rgba(212,168,83,0.5)}}
+.animate-in{animation:fadeIn 0.3s ease-out}
+.pulse{animation:pulse 2s infinite}
+::-webkit-scrollbar{width:0;height:0}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="page-home" class="page active">
+<div class="game-header"><div class="logo">🎴</div><h1>高数卡牌对战</h1><p class="subtitle">Calculus Card Battle</p></div>
+<div style="text-align:center;padding:16px">
+<div style="background:var(--surface);border-radius:12px;padding:16px;margin:12px 0;border:1px solid var(--border)">
+<p style="font-size:13px;color:var(--text2);margin-bottom:8px">创作者</p>
+<p style="font-size:18px;font-weight:bold;color:var(--gold)" id="dn">微积分旅人</p>
+<p style="font-size:12px;color:var(--text2)" id="dc">数学科学学院 · 2024级</p></div>
+<div style="font-size:11px;color:var(--text2);margin:12px 0">2026 高数卡牌对战 · 保留所有权利</div></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:12px;padding:8px 0">
+<button class="btn btn-primary btn-block" onclick="sp('workshop')">卡牌工坊</button>
+<button class="btn btn-secondary btn-block" onclick="sb()">开始对战</button>
+<button class="btn btn-secondary btn-block" onclick="sR()">游戏规则</button>
+<button class="btn btn-secondary btn-block" onclick="sS()">个人信息设置</button></div></div>
+<div id="page-workshop" class="page">
+<div class="game-header"><h1>卡牌工坊</h1><p class="subtitle">答题获取材料，进化你的卡牌</p></div>
+<div class="info-bar"><div class="info-item"><div class="info-value" id="mc">0</div><div class="info-label">材料</div></div>
+<div class="info-item"><div class="info-value" id="oc">0</div><div class="info-label">卡牌</div></div>
+<div class="info-item"><div class="info-value" id="ea">0</div><div class="info-label">可进化</div></div></div>
+<div class="tabs" id="wt"><div class="tab active" onclick="wt('q')">答题</div><div class="tab" onclick="wt('c')">我的卡牌</div><div class="tab" onclick="wt('e')">进化</div></div>
+<div id="wc"></div></div>
+<div id="page-battle" class="page">
+<div class="game-header"><h1>对战</h1></div>
+<div class="info-bar"><div class="info-item"><div class="info-value" id="ps">0</div><div class="info-label">你的分数</div></div>
+<div class="info-item"><div class="info-value" id="br">1/6</div><div class="info-label">回合</div></div>
+<div class="info-item"><div class="info-value" id="es">0</div><div class="info-label">对手分数</div></div></div>
+<div id="bc"></div></div>
+<div id="page-rules" class="page">
+<div class="game-header"><h1>游戏规则</h1></div>
+<div id="rc" style="font-size:13px;line-height:1.8"></div>
+<button class="btn btn-secondary btn-block" onclick="sp('home')" style="margin-top:16px">返回首页</button></div></div>
+<div id="mo" class="modal-overlay" style="display:none"><div id="mb" class="modal"></div></div>
+<div id="ts" class="toast" style="display:none"></div>
+<div class="bottom-nav">
+<div class="nav-item active" onclick="sp('home')"><span class="nav-icon">🏠</span>首页</div>
+<div class="nav-item" onclick="sp('workshop')"><span class="nav-icon">🔬</span>工坊</div>
+<div class="nav-item" onclick="sb()"><span class="nav-icon">⚔️</span>对战</div></div>
+<script src="game.js"></script>
+</body>
+</html>
